@@ -133,6 +133,30 @@ curl "http://localhost:9200/documents/_search?q=Hello"
 - Der Elasticsearch-Python-Client ist auf Version 8 festgelegt (`elasticsearch>=8,<9`), passend zum Server 8.15.
 - Als Objektspeicher wird RustFS verwendet (S3-kompatibel) statt MinIO. Der Zugriff erfolgt über die S3-API mit Path-Style-Adressierung und der Region `us-east-1`.
 
+## Integrationstest (Sprint 6)
+
+Der Test prüft die User Story "US-019 - Elasticsearch integrieren". Überprüft wird: PDF hochladen und über einen Begriff aus dem
+Dokumentinhalt wiederfinden. Er lädt `demo/HelloWorld.pdf` über die REST-API
+hoch und sucht nach `summaries`. Der Begriff steht im PDF-Text und fehlt im
+Upload-Dateinamen. Der Test prüft die Dokument-ID aus der Upload-Antwort, damit
+Treffer aus früheren Uploads keinen falschen Erfolg auslösen. Er löscht das
+Testdokument anschließend über die REST-API.
+
+Voraussetzungen sind Docker Desktop und Python 3 (ohne zusätzliche Pakete).
+Im Projektordner zunächst alle Container starten und warten, bis das Backend
+unter Port 8081 erreichbar ist:
+
+```sh
+docker compose up --build -d
+python integration-test.py
+```
+
+Der Test wartet standardmäßig bis zu 120 Sekunden auf das Suchergebnis.
+Mit `python integration-test.py --timeout 180` lässt sich das Zeitlimit erhöhen.
+Bei Erfolg gibt der Test `PASS` aus. Bei einem Fehler endet er mit Exitcode 1.
+Für die Fehlersuche helfen `docker compose logs backend ocr-worker indexing-worker elasticsearch`.
+Für diesen Ablauf ist kein Gemini-Key erforderlich.
+
 ## Tests
 
 Unit-Tests des Backends laufen beim Docker-Build mit, lokal im Ordner `swen3-backend`:
