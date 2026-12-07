@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accessLogs source="partner-api">
+    <entry timestamp="2026-12-07T07:15:00Z" method="POST" path="/api/documents" status="201"/>
+</accessLogs>

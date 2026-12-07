@@ -157,6 +157,48 @@ Bei Erfolg gibt der Test `PASS` aus. Bei einem Fehler endet er mit Exitcode 1.
 Für die Fehlersuche helfen `docker compose logs backend ocr-worker indexing-worker elasticsearch`.
 Für diesen Ablauf ist kein Gemini-Key erforderlich.
 
+## Access-Log-Batch (Sprint 6)
+
+Der Compose-Service `access-log-batch` importiert XML-Dateien externer Systeme
+standardmäßig täglich um 01:00 Uhr (Europe/Vienna). Er legt die Tabellen
+`access_log_imports` und `access_log_entries` beim ersten Import an.
+Die Quelldatei wird nach dem PostgreSQL-Commit ins Archiv verschoben. Ein Hash
+über den Dateiinhalt verhindert doppelte DB-Einträge bei einem erneuten Import.
+Dateien mit Fehlern bleiben zur Korrektur im Eingabeordner.
+
+| Variable in `.env` | Standard | Bedeutung |
+| --- | --- | --- |
+| `ACCESS_LOG_CRON` | `0 1 * * *` | Cron-Zeitplan (Minute, Stunde, Tag, Monat, Wochentag) |
+| `ACCESS_LOG_TIMEZONE` | `Europe/Vienna` | IANA-Zeitzone für den Zeitplan |
+| `ACCESS_LOG_PATTERN` | `access-*.xml` | Glob-Muster für Dateinamen |
+| `ACCESS_LOG_DATA_DIR` | `./batch-data` | Arbeitsordner auf dem Host, im Container unter `/batch` eingebunden |
+| `ACCESS_LOG_INPUT_DIR` | `/batch/input` | Eingabeordner im Container, unter `/batch` |
+| `ACCESS_LOG_ARCHIVE_DIR` | `/batch/archive` | Archivordner im Container, unter `/batch` |
+
+Das XML enthält ein Wurzelelement `accessLogs` mit dem Attribut `source`.
+Jeder `entry` enthält `timestamp` (ISO 8601 mit UTC-Offset oder `Z`),
+`method`, `path` und `status` (100 bis 599). Beispieldateien liegen unter
+`demo/access-logs/`. Externe Systeme sollen fertige Dateien unter dem
+Zielnamen im Eingabeordner bereitstellen, etwa durch Umbenennen einer
+temporären Datei nach dem Schreiben.
+
+Mit der Standardkonfiguration lässt sich der Import sofort demonstrieren
+(PowerShell im Projektordner):
+
+```powershell
+New-Item -ItemType Directory -Force batch-data/input | Out-Null
+Copy-Item demo/access-logs/*.xml batch-data/input/
+docker compose up --build -d
+docker compose run --rm access-log-batch --once
+docker compose exec -T postgres psql -U documentuser -d documentdb -c "SELECT i.file_name, e.source_system, e.occurred_at, e.http_method, e.request_path, e.status_code FROM access_log_entries e JOIN access_log_imports i USING (content_hash) ORDER BY e.id;"
+Get-ChildItem batch-data/archive
+```
+
+Auf einer leeren Datenbank ergeben die zwei Beispieldateien drei Logeinträge.
+Ein erneutes Kopieren und Importieren derselben Dateien erzeugt keine weiteren
+Datenbankeinträge. Der geplante Dienst protokolliert nach jedem Lauf sein
+Ergebnis. Die Logs lassen sich mit `docker compose logs access-log-batch` lesen.
+
 ## Tests
 
 Unit-Tests des Backends laufen beim Docker-Build mit, lokal im Ordner `swen3-backend`:

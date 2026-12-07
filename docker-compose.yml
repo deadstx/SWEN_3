@@ -153,6 +153,25 @@ services:
     depends_on:
       - backend
 
+  access-log-batch:
+    build: ./swen3-access-log-batch
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGDATABASE: documentdb
+      PGUSER: documentuser
+      PGPASSWORD: documentpass
+      ACCESS_LOG_CRON: ${ACCESS_LOG_CRON:-0 1 * * *}
+      ACCESS_LOG_TIMEZONE: ${ACCESS_LOG_TIMEZONE:-Europe/Vienna}
+      ACCESS_LOG_INPUT_DIR: ${ACCESS_LOG_INPUT_DIR:-/batch/input}
+      ACCESS_LOG_ARCHIVE_DIR: ${ACCESS_LOG_ARCHIVE_DIR:-/batch/archive}
+      ACCESS_LOG_PATTERN: ${ACCESS_LOG_PATTERN:-access-*.xml}
+    volumes:
+      - "${ACCESS_LOG_DATA_DIR:-./batch-data}:/batch"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   rustfs-data:
   rustfs-logs:

@@ -4300,3 +4300,5 @@
 # Sprint 5 local configuration and build output
 /.env
 /swen3-android/build/
+
+/batch-data/
