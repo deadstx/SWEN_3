@@ -175,10 +175,28 @@ Dateien mit Fehlern bleiben zur Korrektur im Eingabeordner.
 | `ACCESS_LOG_INPUT_DIR` | `/batch/input` | Eingabeordner im Container, unter `/batch` |
 | `ACCESS_LOG_ARCHIVE_DIR` | `/batch/archive` | Archivordner im Container, unter `/batch` |
 
-Das XML enthält ein Wurzelelement `accessLogs` mit dem Attribut `source`.
-Jeder `entry` enthält `timestamp` (ISO 8601 mit UTC-Offset oder `Z`),
-`method`, `path` und `status` (100 bis 599). Beispieldateien liegen unter
-`demo/access-logs/`. Externe Systeme sollen fertige Dateien unter dem
+Beispieldateien liegen unter `demo/access-logs/`.
+
+```xml
+<accessLogs source="gateway">
+    <entry timestamp="2026-12-07T08:13:00+01:00" method="GET" path="/documents" status="200"/>
+</accessLogs>
+```
+
+| Feld | Regel |
+| --- | --- |
+| `source` | Nicht leerer Name des Quellsystems. Gilt für alle Zugriffe der Datei. |
+| `timestamp` | Datum und Uhrzeit mit Sekunden, optional bis zu sechs Nachkommastellen, mit UTC-Offset oder `Z`. |
+| `method` | HTTP-Methodentoken, beispielsweise `GET` oder `POST`. |
+| `path` | Beginnt mit `/` und enthält keine Leerzeichen oder anderen Whitespace. |
+| `status` | Dreistelliger HTTP-Statuscode von 100 bis 599. |
+
+Eine Datei enthält mindestens einen `entry`. Zusätzliche Attribute, Kindelemente,
+Textinhalte und DTDs werden abgewiesen. Der Worker validiert alle Einträge
+vor dem Speichern. Bei einem ungültigen Eintrag protokolliert er dessen
+Nummer und den Grund. Die gesamte Datei bleibt im Eingabeordner.
+
+Externe Systeme sollen fertige Dateien unter dem
 Zielnamen im Eingabeordner bereitstellen, etwa durch Umbenennen einer
 temporären Datei nach dem Schreiben.
 

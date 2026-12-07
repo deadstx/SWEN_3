@@ -5,6 +5,7 @@ from hashlib import sha256
 import logging
 import os
 from pathlib import Path
+import re
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -24,22 +25,46 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 def parse_entries(content):
     root = fromstring(content, forbid_dtd=True)
     source = root.attrib.get("source", "").strip()
-    if root.tag != "accessLogs" or not source or not len(root):
+    if root.tag != "accessLogs" or set(root.attrib) != {"source"} or not source or not len(root):
         raise ValueError("Expected <accessLogs source=...> with at least one entry")
+    if (root.text or "").strip():
+        raise ValueError("Unexpected text in <accessLogs>")
 
     entries = []
-    for element in root:
-        if element.tag != "entry" or len(element):
-            raise ValueError("Expected a flat <entry> element")
+    required_fields = {"timestamp", "method", "path", "status"}
+    for index, element in enumerate(root, start=1):
+        try:
+            if element.tag != "entry" or len(element) or (element.text or "").strip():
+                raise ValueError("expected an empty <entry> element")
+            if (element.tail or "").strip():
+                raise ValueError("unexpected text after </entry>")
+            if set(element.attrib) != required_fields:
+                raise ValueError("expected exactly the attributes timestamp, method, path and status")
 
-        timestamp = datetime.fromisoformat(element.attrib["timestamp"])
-        method = element.attrib["method"].strip()
-        path = element.attrib["path"]
-        status = int(element.attrib["status"])
-        if timestamp.utcoffset() is None or not method or not path.startswith("/") or not 100 <= status <= 599:
-            raise ValueError("Invalid timestamp, method, path or status")
+            raw_timestamp = element.attrib["timestamp"]
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", raw_timestamp):
+                raise ValueError("timestamp must include seconds and a UTC offset or Z")
+            try:
+                timestamp = datetime.fromisoformat(raw_timestamp)
+            except ValueError as error:
+                raise ValueError("timestamp contains an invalid date or time") from error
 
-        entries.append((source, timestamp, method, path, status))
+            method = element.attrib["method"]
+            if not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", method):
+                raise ValueError("method must be a valid HTTP token")
+
+            path = element.attrib["path"]
+            if not path.startswith("/") or any(character.isspace() for character in path):
+                raise ValueError("path must start with / and contain no whitespace")
+
+            raw_status = element.attrib["status"]
+            if not re.fullmatch(r"[1-5][0-9]{2}", raw_status):
+                raise ValueError("status must be a three-digit number from 100 to 599")
+
+            entries.append((source, timestamp, method, path, int(raw_status)))
+        except ValueError as error:
+            raise ValueError(f"Entry {index}: {error}") from error
+
     return entries
 
 
