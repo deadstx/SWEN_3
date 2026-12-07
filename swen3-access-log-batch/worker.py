@@ -116,15 +116,28 @@ def import_files(input_dir, archive_dir, pattern):
 
                 entries = parse_entries(content)
                 imported = persist_import(conn, file.name, sha256(content).hexdigest(), entries)
-                archived_file = archive_dir / f"{uuid4().hex}-{file.name}"
-                file.rename(archived_file)
-                if imported:
-                    LOGGER.info("Imported %s (%d entries) and archived it", file.name, len(entries))
-                else:
-                    LOGGER.info("Already imported %s. Archived the duplicate", file.name)
-            except (OSError, ValueError, KeyError, ParseError, DefusedXmlException, psycopg.Error):
-                LOGGER.exception("Could not complete import for %s", file.name)
+            except (OSError, ValueError, ParseError, DefusedXmlException, psycopg.Error):
+                LOGGER.exception("Import failed for %s. File was not archived", file.name)
                 failures += 1
+                continue
+
+            # persist_import returns only after PostgreSQL commits.
+            archived_file = archive_dir / f"{uuid4().hex}-{file.name}"
+            try:
+                file.rename(archived_file)
+            except OSError:
+                LOGGER.exception(
+                    "Could not archive %s after the database commit. "
+                    "The next run can retry without inserting duplicate entries",
+                    file.name,
+                )
+                failures += 1
+                continue
+
+            if imported:
+                LOGGER.info("Imported %s (%d entries) and archived it", file.name, len(entries))
+            else:
+                LOGGER.info("Already imported %s. Archived the duplicate", file.name)
 
     LOGGER.info("Batch finished with %d failed file(s)", failures)
     return failures

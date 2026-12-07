@@ -162,9 +162,13 @@ Für diesen Ablauf ist kein Gemini-Key erforderlich.
 Der Compose-Service `access-log-batch` importiert XML-Dateien externer Systeme
 standardmäßig täglich um 01:00 Uhr (Europe/Vienna). Er legt die Tabellen
 `access_log_imports` und `access_log_entries` beim ersten Import an.
-Die Quelldatei wird nach dem PostgreSQL-Commit ins Archiv verschoben. Ein Hash
-über den Dateiinhalt verhindert doppelte DB-Einträge bei einem erneuten Import.
-Dateien mit Fehlern bleiben zur Korrektur im Eingabeordner.
+Die Quelldatei wird erst nach dem PostgreSQL-Commit ins Archiv verschoben.
+Bei einem Importfehler bleibt sie im Eingabeordner. Scheitert nur das
+Verschieben, bleiben sowohl die gespeicherten Zeilen als auch die XML-Datei
+erhalten. Beim nächsten Lauf erkennt PostgreSQL den SHA-256-Hash des
+Dateiinhalts als bereits importiert. Der Worker versucht dann erneut, die
+Datei zu archivieren. Der Hash ist der Primärschlüssel in
+`access_log_imports`.
 
 | Variable in `.env` | Standard | Bedeutung |
 | --- | --- | --- |
