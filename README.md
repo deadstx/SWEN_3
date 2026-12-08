@@ -114,6 +114,42 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 Die lokalen Zugangsdaten für RustFS sind `paperlessadmin` / `paperless-local-secret`. Sie lassen sich über die Umgebungsvariablen `STORAGE_ACCESS_KEY` und `STORAGE_SECRET_KEY` überschreiben (gilt für RustFS, Backend und OCR-Worker).
 
+## Mobile App (Android-Emulator)
+
+Die Android-App liegt in `swen3-android/` und nutzt dieselbe REST-API wie das Web-UI. Im Emulator erreicht sie das Backend unter `http://10.0.2.2:8080` (voreingestellt).
+
+Voraussetzungen: Android Studio mit SDK unter `~/Library/Android/sdk` (Build Tools ab 36), ein JDK ab 17 und ein angelegtes virtuelles Gerät (AVD). Das Backend muss laufen (`docker compose up --build -d`).
+
+APK bauen (macOS/Linux):
+
+```sh
+./swen3-android/build.sh
+```
+
+Verfügbare Emulatoren anzeigen und einen starten (hier `Pixel_9`):
+
+```sh
+~/Library/Android/sdk/emulator/emulator -list-avds
+~/Library/Android/sdk/emulator/emulator -avd Pixel_9 &
+~/Library/Android/sdk/platform-tools/adb wait-for-device
+```
+
+App installieren, Test-PDF auf den Emulator kopieren und die App starten:
+
+```sh
+~/Library/Android/sdk/platform-tools/adb install -r swen3-android/build/Paperless-SWEN3.apk
+~/Library/Android/sdk/platform-tools/adb push demo/HelloWorld.pdf /sdcard/Download/
+~/Library/Android/sdk/platform-tools/adb shell am start -n at.technikum.swen3mobile/.MainActivity
+```
+
+In der App „PDF auswählen“ drücken, im Seitenmenü „Downloads“ öffnen und `HelloWorld.pdf` wählen. „Dokumente aktualisieren“ zeigt danach Status und Zusammenfassung. Erscheint die Datei nicht in der Auswahl, den Download-Ordner neu einlesen lassen:
+
+```sh
+~/Library/Android/sdk/platform-tools/adb shell content call --method scan_volume --uri content://media --arg external_primary
+```
+
+Unter Windows wird die APK mit `.\swen3-android\build.ps1 -Sdk <SDK-Pfad> -Jdk <JDK-Pfad>` gebaut (siehe [SPRINT-5.md](SPRINT-5.md)).
+
 ## Abnahmetest (Sprint 4)
 
 1. `docker compose up --build` ausführen und warten, bis alle Container laufen.
