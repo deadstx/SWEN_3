@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accessLogs source="gateway">
+    <entry timestamp="2026-12-07T08:13:00+01:00" method="GET" path="/documents" status="200"/>
+    <entry timestamp="2026-12-07T08:14:00+01:00" method="GET" path="/documents/12" status="404"/>
+</accessLogs>

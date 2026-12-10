@@ -47,6 +47,23 @@ Der POST liefert HTTP 201 und eine Dokument-ID. Direkt nach dem Upload steht der
 - In der App „PDF auswählen“ drücken. Nach dem Upload zeigt „Dokumente aktualisieren“ den neuen Status und die fertige Zusammenfassung.
 - Für den eigenen Build brauchst du Android SDK Platform 33, Build Tools 36.0.0 und ein JDK ab 17. Führe `.\swen3-android\build.ps1 -Sdk <SDK-Pfad> -Jdk <JDK-Pfad>` aus. Die signierte APK wird in `swen3-android/build/Paperless-SWEN3.apk` gespeichert.
 
+### macOS (Android-Emulator)
+
+Voraussetzungen: Android Studio mit SDK unter `~/Library/Android/sdk` (beliebige Plattform, Build Tools ab 36), ein JDK ab 17 und ein angelegtes virtuelles Gerät (AVD). `build.sh` nimmt automatisch die neuesten installierten Build-Tools und die neueste installierte Plattform. Andere Pfade lassen sich mit `--sdk` und `--jdk` übergeben.
+
+```sh
+docker compose up --build -d
+./swen3-android/build.sh
+~/Library/Android/sdk/emulator/emulator -list-avds
+~/Library/Android/sdk/emulator/emulator -avd <AVD-Name> &
+~/Library/Android/sdk/platform-tools/adb wait-for-device
+~/Library/Android/sdk/platform-tools/adb install -r swen3-android/build/Paperless-SWEN3.apk
+~/Library/Android/sdk/platform-tools/adb push demo/HelloWorld.pdf /sdcard/Download/
+~/Library/Android/sdk/platform-tools/adb shell am start -n at.technikum.swen3mobile/.MainActivity
+```
+
+In der App „PDF auswählen“ drücken, im Seitenmenü „Downloads“ öffnen und `HelloWorld.pdf` wählen. Taucht die Datei nicht auf, hilft `adb shell content call --method scan_volume --uri content://media --arg external_primary`.
+
 ## Fehlerverhalten
 
 | Situation | Verhalten |
